@@ -21,5 +21,12 @@
 {"id":20,"date":"2026-12-20","fen":"RTT.KB..P.....P.B.....t.....p..R....P....P..bn.Pppp.p.ppt.rk..r.|b|0000|-|0000|4","type":"shot","theme":"winning swap","sol":["s2,6,5,4"],"line":["Tg3⇄Be6+"]},
 {"id":21,"date":"2026-12-21","fen":".......T.rB.K.P.P...b..b...pP...p..Rpqk..pn.......pR..pp.t..r...|b|0000|-|0000|11","type":"mate2","theme":"mate in 2","sol":["m4,5,1,5","s0,7,1,4","m1,5,1,6"],"line":["Qf5-f2+","Th1⇄Ke2","Qf2xg2#"]},
 {"id":22,"date":"2026-12-22","fen":"TN..KB.RP.P.PPPPqP.Rn.B....p...Q........t..ptp.Npp..p.kprn...b.r|b|0000|-|0000|0","type":"mate2","theme":"mate in 2","sol":["m2,0,0,2","s0,0,0,4","m2,4,1,2"],"line":["Qa3-c1+","Ta1⇄Ke1","Ne3xc2#"]},
-{"id":23,"date":"2026-12-23","fen":".R.K.BNT.P..Pq..b..tb..P.n.P..P...P...p..N..knp.ptp..p..r.......|b|0000|-|0000|0","type":"mate2","theme":"mate in 2","sol":["m1,5,0,5","s0,7,0,3","m0,5,0,6"],"line":["Qf2xf1+","Th1⇄Kd1","Qf1xg1#"]}
+{"id":23,"date":"2026-12-23","fen":".R.K.BNT.P..Pq..b..tb..P.n.P..P...P...p..N..knp.ptp..p..r.......|b|0000|-|0000|0","type":"mate2","theme":"mate in 2","sol":["m1,5,0,5","s0,7,0,3","m0,5,0,6"],"line":["Qf2xf1+","Th1⇄Kd1","Qf1xg1#"]},
+{"id":24,"date":"2026-12-24","fen":"...K..NTP.PPr..n......qR.....P.........t.....n..p.ptpppp...R.bk.|b|0000|2,5|0000|0","type":"mate2","theme":"mate in 2","sol":["m1,4,0,4","s0,7,0,3","m0,4,0,6"],"line":["Re2-e1+","Th1⇄Kd1","Re1xg1#"]},
+{"id":25,"date":"2026-12-25","fen":"R....BNRPPPKP.......tP.Pq..PQ.......p...p.p....P.p.pTpp.rnkt..r.|w|0000|-|0000|1","type":"shot","theme":"winning swap","sol":["s6,4,0,6"],"line":["Te7⇄Ng1+"]},
+{"id":26,"date":"2026-12-26","fen":"B.TK.RNRP..tP..qN..N.P....nB..P.P.p...p.t.....p.p...kp...r......|b|0000|-|0000|1","type":"mate1","theme":"swap mate","sol":["s1,3,1,7"],"line":["Td2⇄Qh2#"]},
+{"id":27,"date":"2026-12-27","fen":"RN..KTNRPB..P.BPTP...P....P.....Q.p...p.p..tpnrPbpPpkp.p.rbq....|w|1100|-|0000|9","type":"mate2","theme":"mate in 2","sol":["m6,2,7,3Q","s5,3,6,4","m4,0,6,2"],"line":["c7xd8=Q+","Td6⇄Ke7","Qa5-c7#"]},
+{"id":28,"date":"2026-12-28","fen":"K....QT..PPp...PNrR.........t.P.p....ppn.rpp...t.k.....p........|b|0000|-|0000|3","type":"shot","theme":"porter move","sol":["m3,4,0,4"],"line":["Te4-e1"]},
+{"id":29,"date":"2026-12-29","fen":"...K.RNT...B...PR.P..PP.P.Q..p..p.t...kp....p.p..Bp.....r....n..|w|0000|-|0000|1","type":"mate2","theme":"mate in 2","sol":["m3,2,3,5","s4,2,4,6","m1,3,2,4"],"line":["Qc4xf4+","Tc5⇄Kg5","Bd2-e3#"]},
+{"id":30,"date":"2026-12-30","fen":"TT..Q..KP....BP...p....R...P....p.Bp.P.P.tP..p....p..kqpb..t...r|w|0000|-|0000|11","type":"mate2","theme":"mate in 2","sol":["m0,4,5,4","s7,3,6,5","m5,4,6,3"],"line":["Qe1-e6+","Td8⇄Kf7","Qe6-d7#"]}
 ]
