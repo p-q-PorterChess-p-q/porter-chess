@@ -88,6 +88,8 @@ details ul{padding-left:18px;margin:6px 0;font-size:14px}details li{margin:4px 0
 .brand b{font-size:clamp(26px,3.6vw,38px);line-height:1.05;font-weight:800}
 nav{display:flex;gap:6px;flex-wrap:wrap}
 nav a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+nav .navbtn{min-height:44px;padding:0 14px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--mute);font:600 15px Archivo,sans-serif;cursor:pointer}
+nav .navbtn:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
 nav a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 nav a:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
 .bad::before{content:"";position:absolute;inset:0;background:rgba(228,40,30,.55)}
@@ -112,7 +114,7 @@ nav a:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
 <div class="wrap">
 <header class="top">
   <a class="brand" href="#play" aria-label="Porter Chess home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="#fffaf0" stroke="#2a1d16" stroke-width="4" stroke-linejoin="round"><path d="M62 7L32 48H49L41 82L69 35H54Z"/><path d="M18 93H82Q84 93 83 90L79 85H21L17 90Q16 93 18 93Z"/><path d="M24 85H76Q76 80 70 79H30Q24 80 24 85Z"/></g></svg><b>Porter Chess</b></a>
-  <nav><a id="nav-play" href="#play">Play</a><a id="nav-puzzle" href="#puzzle">Daily puzzle</a><a id="nav-rules" href="#rules">Rules</a></nav>
+  <nav><a id="nav-play" href="#play">Play</a><a id="nav-puzzle" href="#puzzle">Daily puzzle</a><a id="nav-rules" href="#rules">Rules</a><button id="snd" class="navbtn" type="button">Sound on</button></nav>
 </header>
 
 <section id="view-play">
@@ -125,10 +127,11 @@ nav a:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
     <p class="status"><span class="dot" id="tdot"></span><span id="status">White to move</span></p>
     <p class="hint" id="hint">Tap a piece or a porter on its stand.</p>
     <div class="opts">
-      <label>Opponent<select id="mode"><option value="hh">Two players</option><option value="w">Engine, I play White</option><option value="b">Engine, I play Black</option></select></label>
+      <label>Opponent<select id="mode"><option value="hh">Two players</option><option value="w">Engine, I play White</option><option value="b">Engine, I play Black</option><option value="ee">Engine vs engine</option></select></label>
       <label>Engine strength<select id="lvl"><option value="0">Easy</option><option value="1" selected>Medium</option><option value="2">Hard</option></select></label>
     </div>
     <div class="btns">
+      <button class="b pri" id="pause" hidden>Pause</button>
       <button class="b" id="undo">Undo</button>
       <button class="b" id="flip">Flip board</button>
       <button class="b" id="copy">Copy moves</button>
@@ -204,6 +207,7 @@ nav a:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
 <script src="js/core.js"></script>
 <script src="js/search.js"></script>
 <script src="js/board.js"></script>
+<script src="js/sound.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

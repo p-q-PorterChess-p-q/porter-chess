@@ -45,9 +45,9 @@ const Eng = (() => {
 // ---------------- Play view ----------------
 const Play = (() => {
   const LV = [{ ms: 250, depth: 2, noise: 150 }, { ms: 900 }, { ms: 3000 }];
-  let S, hist, log, reps, all, flip = false, over = null, lastMv = null, mode = 'hh', thinking = false, req = 0;
+  let S, hist, log, reps, all, flip = false, over = null, lastMv = null, mode = 'hh', thinking = false, req = 0, paused = false;
   const pick = makePicker(() => S, () => all, { onMove: m => play(m), onPromo: ms => askPromo(ms, S.turn, play) });
-  const engSide = () => mode === 'w' ? 'b' : mode === 'b' ? 'w' : null;
+  const engSide = () => mode === 'w' ? 'b' : mode === 'b' ? 'w' : mode === 'ee' ? S.turn : null;
   function reset() { req++; thinking = false; S = init(); hist = []; log = []; reps = {}; reps[key(S)] = 1; lastMv = null; over = null; pick.clear(); refresh(); }
   function refresh() {
     all = over ? [] : legalMoves(S);
@@ -59,16 +59,16 @@ const Play = (() => {
       else if (insufficient(S)) over = 'Draw, insufficient material';
       if (over) all = [];
     }
-    render(); setTimeout(engine, 0);
+    render(); setTimeout(engine, mode === 'ee' ? 700 : 0);
   }
   function play(m) {
     hist.push({ S, log: log.slice(), reps: { ...reps }, lastMv });
-    const n = apply(S, m); log.push(san(S, m, n)); S = n; const k = key(S); reps[k] = (reps[k] || 0) + 1;
+    const n = apply(S, m); log.push(san(S, m, n)); Sound.forMove(m, S, n, !legalMoves(n).length); S = n; const k = key(S); reps[k] = (reps[k] || 0) + 1;
     lastMv = m.k === 'e' ? [[m.tr, m.tf], [S.turn === 'w' ? 7 : 0, m.side === 'L' ? -1 : 8]] : [[m.fr, m.ff], [m.tr, m.tf]];
     pick.clear(); refresh();
   }
   async function engine() {
-    if (over || thinking || S.turn !== engSide()) return;
+    if (over || thinking || S.turn !== engSide() || (mode === 'ee' && paused)) return;
     thinking = true; render(); const my = ++req;
     const r = await Eng.think(S, { ...LV[+$('lvl').value], hist: Object.keys(reps) });
     if (my !== req) return; thinking = false;
@@ -78,9 +78,11 @@ const Play = (() => {
     $('board').innerHTML = boardHTML(S, { flip, sel: pick.sel, moves: pick.moves, lastMv, check: !over && inCheck(S, S.turn) ? kpos(S, S.turn) : null });
     const side = S.turn === 'w' ? 'White' : 'Black';
     $('tdot').style.background = S.turn === 'w' ? '#fffaf0' : '#211a1f';
-    $('status').textContent = over || (thinking ? 'Engine thinking…' : side + ' to move' + (inCheck(S, S.turn) ? ', in check' : ''));
+    $('status').textContent = over || (thinking ? (mode === 'ee' ? side + ' engine thinking…' : 'Engine thinking…') : (mode === 'ee' && paused ? 'Paused, ' + side.toLowerCase() + ' to move' : side + ' to move' + (inCheck(S, S.turn) ? ', in check' : '')));
+    $('pause').hidden = mode !== 'ee' || !!over; $('pause').textContent = paused ? 'Resume' : 'Pause';
     let hint = 'Tap a piece or a porter on its stand.';
     if (over) hint = 'Game over. Undo to go back or start a new game.';
+    else if (mode === 'ee') hint = paused ? 'Paused. Undo steps back one move, Resume carries on.' : 'The engine is playing both sides. Pause any time.';
     else if (pick.sel) {
       const p = pick.sel.res ? null : S.b[pick.sel.r][pick.sel.f];
       if (pick.sel.res) hint = pick.moves.length ? 'Pick an entry square. Queen line or knight jump, empty squares only.' : 'This porter has no entry square yet.';
@@ -102,10 +104,12 @@ const Play = (() => {
   }
   $('board').addEventListener('click', e => { const c = e.target.closest('button.c'); if (!c || over || thinking || S.turn === engSide()) return; pick.click(+c.dataset.r, +c.dataset.f); render(); });
   $('undo').addEventListener('click', () => { if (!hist.length) return; req++; thinking = false;
-    let h = hist.pop(); while (engSide() && h.S.turn === engSide() && hist.length) h = hist.pop();
+    if (mode === 'ee') paused = true;
+    let h = hist.pop(); while (mode !== 'ee' && engSide() && h.S.turn === engSide() && hist.length) h = hist.pop();
     S = h.S; log = h.log; reps = h.reps; lastMv = h.lastMv; over = null; pick.clear(); refresh(); });
   $('flip').addEventListener('click', () => { flip = !flip; render(); });
-  $('mode').addEventListener('change', () => { mode = $('mode').value; flip = mode === 'b'; req++; thinking = false; pick.clear(); refresh(); });
+  $('pause').addEventListener('click', () => { paused = !paused; if (paused) { req++; thinking = false; } render(); if (!paused) setTimeout(engine, 0); });
+  $('mode').addEventListener('change', () => { mode = $('mode').value; flip = mode === 'b'; paused = false; req++; thinking = false; pick.clear(); refresh(); });
   $('new').addEventListener('click', () => { const b = $('new');
     if (log.length && !over && b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Tap again to reset'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'New game'; }, 2500); return; }
     b.dataset.arm = ''; b.textContent = 'New game'; reset(); });
@@ -152,22 +156,22 @@ const Puz = (() => {
              : P.type === 'mate1' ? mates(S, m)
              : step === 0 ? mkey(m) === P.sol[0] : mates(S, m);
     if (!ok) {
-      tries++; bad = [m.tr, m.tf]; msg = step === 0 ? 'Not that one. Look again.' : 'That doesn’t mate. Back to the start.';
+      Sound.play('wrong'); tries++; bad = [m.tr, m.tf]; msg = step === 0 ? 'Not that one. Look again.' : 'That doesn’t mate. Back to the start.';
       S = start; step = 0; lastMv = null; all = legalMoves(S); render();
       setTimeout(() => { bad = null; render(); }, 700); return;
     }
     const n = apply(S, m); lastMv = [[m.fr, m.ff], [m.tr, m.tf]]; if (m.k === 'e') lastMv = [[m.tr, m.tf]];
-    S = n;
+    Sound.forMove(m, S, n, false); S = n;
     if (P.type === 'mate2' && step === 0) {
       step = 2; state = 'wait'; msg = 'Good. Now the reply…'; all = []; render();
       setTimeout(() => {
         const d = legalMoves(S).find(x => mkey(x) === P.sol[1]);
-        if (d) { S = apply(S, d); lastMv = d.k === 'e' ? [[d.tr, d.tf]] : [[d.fr, d.ff], [d.tr, d.tf]]; }
+        if (d) { const nd = apply(S, d); Sound.forMove(d, S, nd, false); S = nd; lastMv = d.k === 'e' ? [[d.tr, d.tf]] : [[d.fr, d.ff], [d.tr, d.tf]]; }
         state = 'play'; msg = 'Now finish it.'; all = legalMoves(S); render();
       }, 650);
       return;
     }
-    tries++; state = 'solved'; all = [];
+    tries++; state = 'solved'; all = []; setTimeout(() => Sound.play('solved'), 350);
     const prev = store.get('p' + P.id, null);
     if (!prev || !prev.solved) {
       store.set('p' + P.id, { solved: 1, tries });
@@ -218,6 +222,8 @@ const Puz = (() => {
   return { show };
 })();
 
+const sb = $('snd'); const sl = () => { sb.textContent = Sound.muted ? 'Sound off' : 'Sound on'; sb.setAttribute('aria-pressed', String(!Sound.muted)); };
+sl(); sb.addEventListener('click', () => { Sound.toggle(); sl(); });
 Play.reset();
 route();
 }
