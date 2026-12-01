@@ -26,7 +26,7 @@ $('promo').addEventListener('click', e => { if (e.target.id === 'promo') { promo
 // ---------------- engine (worker with main-thread fallback) ----------------
 const Eng = (() => {
   let worker = null, pend = {}, id = 0;
-  try { worker = new Worker('js/worker.js'); worker.onmessage = e => { const f = pend[e.data.id]; delete pend[e.data.id]; f && f(e.data.r); };
+  try { worker = new Worker('js/worker.js?v=202612011528'); worker.onmessage = e => { const f = pend[e.data.id]; delete pend[e.data.id]; f && f(e.data.r); };
         worker.onerror = ev => { ev.preventDefault && ev.preventDefault(); kill(); }; } catch (e) { worker = null; }
   function kill() { try { worker && worker.terminate(); } catch (e) {} worker = null; const ps = pend; pend = {}; for (const k in ps) ps[k](null, true); }
   function think(s, o) {
