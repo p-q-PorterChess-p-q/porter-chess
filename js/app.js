@@ -1,0 +1,215 @@
+// Porter Chess site: Play view, Daily puzzle view, router. Needs core.js, search.js, board.js.
+{
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { const v = localStorage.getItem('pc-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem('pc-' + k, JSON.stringify(v)); } catch (e) {} } };
+
+// ---------------- router ----------------
+const VIEWS = ['play', 'puzzle', 'rules'];
+function route() {
+  let v = location.hash.replace('#', ''); if (!VIEWS.includes(v)) v = 'play';
+  for (const n of VIEWS) { $('view-' + n).hidden = n !== v; $('nav-' + n).setAttribute('aria-current', n === v ? 'page' : 'false'); }
+  if (v === 'puzzle') Puz.show();
+}
+addEventListener('hashchange', route);
+
+// ---------------- promotion dialog (shared) ----------------
+let promoCb = null;
+function askPromo(moves, color, cb) {
+  promoCb = m => { promoCb = null; $('promo').classList.remove('on'); cb(m); };
+  $('pick').innerHTML = 'QRBN'.split('').map(q => `<button data-q="${q}" aria-label="${PNAME[q]}"><span class="g ${color}" style="font-size:44px">${GL[q]}︎</span></button>`).join('');
+  $('pick')._moves = moves; $('promo').classList.add('on'); $('pick').querySelector('button').focus();
+}
+$('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !promoCb) return; promoCb($('pick')._moves.find(x => x.promo === b.dataset.q)); });
+$('promo').addEventListener('click', e => { if (e.target.id === 'promo') { promoCb = null; $('promo').classList.remove('on'); } });
+
+// ---------------- engine (worker with main-thread fallback) ----------------
+const Eng = (() => {
+  let worker = null, pend = {}, id = 0;
+  try { worker = new Worker('js/worker.js'); worker.onmessage = e => { const f = pend[e.data.id]; delete pend[e.data.id]; f && f(e.data.r); };
+        worker.onerror = ev => { ev.preventDefault && ev.preventDefault(); kill(); }; } catch (e) { worker = null; }
+  function kill() { try { worker && worker.terminate(); } catch (e) {} worker = null; const ps = pend; pend = {}; for (const k in ps) ps[k](null, true); }
+  function think(s, o) {
+    return new Promise(res => {
+      const run = () => setTimeout(() => res(search(s, o)), 30);
+      if (!worker) return run();
+      const my = ++id; let done = false;
+      pend[my] = (r, failed) => { done = true; failed ? run() : res(r); };
+      worker.postMessage({ id: my, s, o });
+      setTimeout(() => { if (!done) { kill(); } }, (o.ms || 1000) + 6000);
+    });
+  }
+  return { think };
+})();
+
+// ---------------- Play view ----------------
+const Play = (() => {
+  const LV = [{ ms: 250, depth: 2, noise: 150 }, { ms: 900 }, { ms: 3000 }];
+  let S, hist, log, reps, all, flip = false, over = null, lastMv = null, mode = 'hh', thinking = false, req = 0;
+  const pick = makePicker(() => S, () => all, { onMove: m => play(m), onPromo: ms => askPromo(ms, S.turn, play) });
+  const engSide = () => mode === 'w' ? 'b' : mode === 'b' ? 'w' : null;
+  function reset() { req++; thinking = false; S = init(); hist = []; log = []; reps = {}; reps[key(S)] = 1; lastMv = null; over = null; pick.clear(); refresh(); }
+  function refresh() {
+    all = over ? [] : legalMoves(S);
+    if (!over) {
+      const chk = inCheck(S, S.turn), o = S.turn === 'w' ? 'Black' : 'White';
+      if (!all.length) over = chk ? o + ' wins by checkmate' : 'Draw by stalemate';
+      else if (S.hm >= 100) over = 'Draw by the 50-move rule';
+      else if (reps[key(S)] >= 3) over = 'Draw by threefold repetition';
+      else if (insufficient(S)) over = 'Draw, insufficient material';
+      if (over) all = [];
+    }
+    render(); setTimeout(engine, 0);
+  }
+  function play(m) {
+    hist.push({ S, log: log.slice(), reps: { ...reps }, lastMv });
+    const n = apply(S, m); log.push(san(S, m, n)); S = n; const k = key(S); reps[k] = (reps[k] || 0) + 1;
+    lastMv = m.k === 'e' ? [[m.tr, m.tf], [S.turn === 'w' ? 7 : 0, m.side === 'L' ? -1 : 8]] : [[m.fr, m.ff], [m.tr, m.tf]];
+    pick.clear(); refresh();
+  }
+  async function engine() {
+    if (over || thinking || S.turn !== engSide()) return;
+    thinking = true; render(); const my = ++req;
+    const r = await Eng.think(S, { ...LV[+$('lvl').value], hist: Object.keys(reps) });
+    if (my !== req) return; thinking = false;
+    const m = r && all.find(x => mkey(x) === mkey(r.m)); if (m) play(m); else render();
+  }
+  function render() {
+    $('board').innerHTML = boardHTML(S, { flip, sel: pick.sel, moves: pick.moves, lastMv, check: !over && inCheck(S, S.turn) ? kpos(S, S.turn) : null });
+    const side = S.turn === 'w' ? 'White' : 'Black';
+    $('tdot').style.background = S.turn === 'w' ? '#fffaf0' : '#211a1f';
+    $('status').textContent = over || (thinking ? 'Engine thinking…' : side + ' to move' + (inCheck(S, S.turn) ? ', in check' : ''));
+    let hint = 'Tap a piece or a porter on its stand.';
+    if (over) hint = 'Game over. Undo to go back or start a new game.';
+    else if (pick.sel) {
+      const p = pick.sel.res ? null : S.b[pick.sel.r][pick.sel.f];
+      if (pick.sel.res) hint = pick.moves.length ? 'Pick an entry square. Queen line or knight jump, empty squares only.' : 'This porter has no entry square yet.';
+      else if (p.t === 'T') hint = 'Teal dots move the porter. Coral rings swap it with that piece.';
+      else hint = pick.moves.length ? 'Pick a square.' : 'That piece has no legal move.';
+    }
+    $('hint').textContent = hint;
+    $('undo').disabled = !hist.length; $('lvl').disabled = mode === 'hh';
+    const cnt = { w: {}, b: {} };
+    for (const row of S.b) for (const p of row) if (p) cnt[p.c][p.t] = (cnt[p.c][p.t] || 0) + 1;
+    for (const c of 'wb') cnt[c].T = (cnt[c].T || 0) + S.res[c].L + S.res[c].R;
+    const full = { Q: 1, R: 2, B: 2, N: 2, P: 8, T: 2 };
+    const lost = c => Object.keys(full).map(t => { const n = Math.max(0, full[t] - (cnt[c][t] || 0)); return (t === 'T' ? 'T ' : GL[t] + '︎').repeat(n); }).join('');
+    $('capW').textContent = lost('b') ? 'White took ' + lost('b') : '';
+    $('capB').textContent = lost('w') ? 'Black took ' + lost('w') : '';
+    const ml = $('moves');
+    if (!log.length) ml.innerHTML = '<li class="empty">No moves yet.</li>';
+    else { let s = ''; for (let i = 0; i < log.length; i += 2) s += `<li><span>${i / 2 + 1}.</span><span>${log[i]}</span><span>${log[i + 1] || ''}</span></li>`; ml.innerHTML = s; ml.scrollTop = ml.scrollHeight; }
+  }
+  $('board').addEventListener('click', e => { const c = e.target.closest('button.c'); if (!c || over || thinking || S.turn === engSide()) return; pick.click(+c.dataset.r, +c.dataset.f); render(); });
+  $('undo').addEventListener('click', () => { if (!hist.length) return; req++; thinking = false;
+    let h = hist.pop(); while (engSide() && h.S.turn === engSide() && hist.length) h = hist.pop();
+    S = h.S; log = h.log; reps = h.reps; lastMv = h.lastMv; over = null; pick.clear(); refresh(); });
+  $('flip').addEventListener('click', () => { flip = !flip; render(); });
+  $('mode').addEventListener('change', () => { mode = $('mode').value; flip = mode === 'b'; req++; thinking = false; pick.clear(); refresh(); });
+  $('new').addEventListener('click', () => { const b = $('new');
+    if (log.length && !over && b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Tap again to reset'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'New game'; }, 2500); return; }
+    b.dataset.arm = ''; b.textContent = 'New game'; reset(); });
+  $('copy').addEventListener('click', () => { let s = ''; for (let i = 0; i < log.length; i += 2) s += (i / 2 + 1) + '. ' + log[i] + (log[i + 1] ? ' ' + log[i + 1] : '') + ' ';
+    copyText(s.trim() || '(no moves)', $('copy'), 'Copy moves'); });
+  return { reset };
+})();
+
+function copyText(t, btn, label) {
+  const done = x => { btn.textContent = x; setTimeout(() => btn.textContent = label, 1800); };
+  try { navigator.clipboard.writeText(t).then(() => done('Copied'), () => done('Copy blocked')); } catch (e) { done('Copy blocked'); }
+}
+
+// ---------------- Daily puzzle view ----------------
+const Puz = (() => {
+  const TYPE = { mate1: 'Mate in 1', mate2: 'Mate in 2', shot: 'Win material' };
+  let list = null, idx = 0, P, S, start, step, tries, state, lastMv, pick, all, msg = '', bad = null, loading = false;
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const mates = (s, m) => { const n = apply(s, m); return inCheck(n, n.turn) && !legalMoves(n).length; };
+  async function show() {
+    if (list || loading) { if (list) render(); return; }
+    loading = true; $('pstatus').textContent = 'Loading puzzles…';
+    try {
+      const r = await fetch('puzzles.json', { cache: 'no-cache' }); const data = await r.json();
+      const t = today(); list = data.filter(p => p.date <= t);
+      if (!list.length) list = data.slice(0, 1);
+    } catch (e) { list = []; }
+    loading = false;
+    if (!list.length) { $('pstatus').textContent = 'Puzzles could not load. Try again later.'; return; }
+    idx = list.length - 1; load();
+  }
+  function load() {
+    P = list[idx]; start = dec(P.fen); S = start; step = 0; lastMv = null; bad = null;
+    const rec = store.get('p' + P.id, null);
+    tries = 0; state = rec && rec.solved ? 'review' : 'play';
+    msg = state === 'review' ? `You solved this one in ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}. Replay it or open another.` : '';
+    if (state === 'review') state = 'play';
+    pick = makePicker(() => S, () => all, { onMove: onMove, onPromo: ms => askPromo(ms, S.turn, onMove) });
+    all = legalMoves(S); render();
+  }
+  function onMove(m) {
+    if (state !== 'play') return;
+    const ok = P.type === 'shot' ? mkey(m) === P.sol[0]
+             : P.type === 'mate1' ? mates(S, m)
+             : step === 0 ? mkey(m) === P.sol[0] : mates(S, m);
+    if (!ok) {
+      tries++; bad = [m.tr, m.tf]; msg = step === 0 ? 'Not that one. Look again.' : 'That doesn’t mate. Back to the start.';
+      S = start; step = 0; lastMv = null; all = legalMoves(S); render();
+      setTimeout(() => { bad = null; render(); }, 700); return;
+    }
+    const n = apply(S, m); lastMv = [[m.fr, m.ff], [m.tr, m.tf]]; if (m.k === 'e') lastMv = [[m.tr, m.tf]];
+    S = n;
+    if (P.type === 'mate2' && step === 0) {
+      step = 2; state = 'wait'; msg = 'Good. Now the reply…'; all = []; render();
+      setTimeout(() => {
+        const d = legalMoves(S).find(x => mkey(x) === P.sol[1]);
+        if (d) { S = apply(S, d); lastMv = d.k === 'e' ? [[d.tr, d.tf]] : [[d.fr, d.ff], [d.tr, d.tf]]; }
+        state = 'play'; msg = 'Now finish it.'; all = legalMoves(S); render();
+      }, 650);
+      return;
+    }
+    tries++; state = 'solved'; all = [];
+    const prev = store.get('p' + P.id, null);
+    if (!prev || !prev.solved) {
+      store.set('p' + P.id, { solved: 1, tries });
+      const st = store.get('streak', { last: null, n: 0 });
+      if (P.date === today()) { const y = new Date(Date.now() - 864e5); const ys = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+        st.n = st.last === ys ? st.n + 1 : st.last === P.date ? st.n : 1; st.last = P.date; store.set('streak', st); }
+    }
+    msg = `Solved${tries === 1 ? ' on the first try' : ' in ' + tries + ' tries'}. Solution ${P.line.join(' ')}`;
+    render();
+  }
+  function reveal() { state = 'shown'; S = start; lastMv = null; all = []; msg = 'Solution ' + P.line.join(' ');
+    let s = start; const steps = [];
+    for (const k of P.sol) { const m = legalMoves(s).find(x => mkey(x) === k); if (!m) break; s = apply(s, m); steps.push({ s, m }); }
+    let i = 0; const tick = () => { if (state !== 'shown' || i >= steps.length) return; S = steps[i].s; const m = steps[i].m; lastMv = m.k === 'e' ? [[m.tr, m.tf]] : [[m.fr, m.ff], [m.tr, m.tf]]; i++; render(); setTimeout(tick, 900); };
+    render(); setTimeout(tick, 500); }
+  function render() {
+    if (!P) return;
+    const side = start.turn === 'w' ? 'White' : 'Black';
+    $('ptitle').textContent = `Puzzle #${P.id}`;
+    $('pdate').textContent = new Date(P.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + (P.date === today() ? ' · today' : '');
+    $('ptype').textContent = TYPE[P.type]; $('ptheme').textContent = P.theme;
+    $('pboard').innerHTML = boardHTML(S, { flip: start.turn === 'b', sel: pick.sel, moves: pick.moves, lastMv, bad, check: inCheck(S, S.turn) ? kpos(S, S.turn) : null });
+    $('pstatus').textContent = state === 'solved' ? 'Solved' : state === 'shown' ? 'Solution' : `${side} to move. ${TYPE[P.type]}.`;
+    $('pmsg').textContent = msg;
+    $('pmsg').className = 'pmsg ' + (state === 'solved' ? 'ok' : bad ? 'no' : '');
+    $('pprev').disabled = idx <= 0; $('pnext').disabled = idx >= list.length - 1;
+    $('pshare').hidden = state !== 'solved'; $('pshow').hidden = state === 'solved' || state === 'shown';
+    const st = store.get('streak', { n: 0 }); const solvedCount = list.filter(p => (store.get('p' + p.id, {}) || {}).solved).length;
+    $('pstats').textContent = `Solved ${solvedCount} of ${list.length}` + (st.n ? ` · streak ${st.n} day${st.n > 1 ? 's' : ''}` : '');
+  }
+  $('pboard').addEventListener('click', e => { const c = e.target.closest('button.c'); if (!c || state !== 'play') return; pick.click(+c.dataset.r, +c.dataset.f); render(); });
+  $('pprev').addEventListener('click', () => { if (idx > 0) { idx--; load(); } });
+  $('pnext').addEventListener('click', () => { if (idx < list.length - 1) { idx++; load(); } });
+  $('preset').addEventListener('click', () => load());
+  $('pshow').addEventListener('click', reveal);
+  $('pshare').addEventListener('click', () => {
+    const url = location.href.split('#')[0] + '#puzzle';
+    copyText(`Porter Chess puzzle #${P.id} ⚡ ${TYPE[P.type]}, solved ${tries === 1 ? 'first try' : 'in ' + tries + ' tries'}\n${url}`, $('pshare'), 'Share result');
+  });
+  return { show };
+})();
+
+Play.reset();
+route();
+}

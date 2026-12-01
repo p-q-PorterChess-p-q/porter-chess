@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porter Chess</title>
+<meta name="description" content="Porter Chess: chess with a porter that swaps places with your pieces. Play the engine, a friend, or the daily puzzle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a club tournament hall at night, focused and calm
+   IDEA: a walnut board with two brass porter stands bolted to the back corners
+   PICTURE: the playable 10-wide board itself, porters waiting on their stands
+   COLOUR and TYPE: plum-ink ground, walnut and maple squares, coral for swaps, teal for moves; Archivo
+   LAYOUT: board first and large, a slim side panel with status, moves and rules; stacks under 860px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f1ece4,#17141c);--ink:light-dark(#1f1a24,#efe9e1);--mute:light-dark(#6c6370,#a59cab);
+--panel:light-dark(#fffaf3,#221d29);--line:light-dark(#ddd3c6,#3a3243);
+--lt:#ecd6ae;--dk:#a9744b;--frame:light-dark(#3b2a1f,#0e0b10);
+--swap:#e4572e;--mv:#1f8a99;--brass:#c79a3e;--last:rgba(246,214,92,.55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(16px,3vw,40px) max(4vw,12px)}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{margin:0 0 20px;color:var(--mute);max-width:62ch}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--frame);border-radius:14px;padding:clamp(8px,1.6vw,18px);box-shadow:0 18px 40px -18px rgba(0,0,0,.55)}
+.board{container-type:inline-size;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));width:100%;max-width:700px;margin:0 auto;user-select:none;-webkit-user-select:none}
+.c{position:relative;aspect-ratio:1;border:0;padding:0;margin:0;background:transparent;display:grid;place-items:center;font:inherit;color:inherit;cursor:default;-webkit-tap-highlight-color:transparent}
+.sq{cursor:pointer}.sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
+.dum{cursor:pointer;background:repeating-linear-gradient(135deg,#2d2430 0 6px,#352b39 6px 12px);outline:2px dashed var(--brass);outline-offset:-5px;border-radius:6px;transform:scale(.9)}
+.c:focus-visible{outline:3px solid var(--mv);outline-offset:-3px;z-index:2}
+.g{font-family:"Noto Sans Symbols 2","Segoe UI Symbol","DejaVu Sans",sans-serif;font-size:8cqw;line-height:1;pointer-events:none;position:relative;z-index:1}
+.g.w{color:#fffaf0;-webkit-text-stroke:.035em #2a1d16;filter:drop-shadow(0 .05em .03em rgba(0,0,0,.35))}
+.g.b{color:#211a1f;-webkit-text-stroke:.02em #6b5a50;filter:drop-shadow(0 .05em .03em rgba(0,0,0,.3))}
+.pt{width:86%;height:86%;pointer-events:none;position:relative;z-index:1;filter:drop-shadow(0 .4cqw .3cqw rgba(0,0,0,.35))}
+.co{position:absolute;font-size:max(9px,1.5cqw);font-weight:600;line-height:1;pointer-events:none;opacity:.8}
+.co.r{top:3px;left:4px}.co.f{bottom:3px;right:4px}
+.sq.l .co{color:var(--dk)}.sq.d .co{color:var(--lt)}
+.last::before{content:"";position:absolute;inset:0;background:var(--last)}
+.sel::before{content:"";position:absolute;inset:0;background:rgba(31,138,153,.45)}
+.chk::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(228,40,30,.9) 0,rgba(228,40,30,.35) 55%,transparent 72%)}
+.mv::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:var(--mv);opacity:.8;z-index:2;pointer-events:none}
+.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:max(3px,.8cqw) solid var(--mv);opacity:.85;z-index:2;pointer-events:none}
+.sw::after{content:"⇄";position:absolute;inset:4%;border-radius:50%;border:max(3px,.7cqw) solid var(--swap);color:#fff;display:grid;place-items:start end;font:800 max(10px,2.2cqw)/1 Archivo,sans-serif;z-index:2;pointer-events:none;text-shadow:0 0 3px var(--swap),0 0 3px var(--swap)}
+.blank{pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.status{font-size:22px;font-weight:800;line-height:1.2;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+.dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);flex:none}
+.hint{color:var(--mute);font-size:14px;margin:0 0 14px;min-height:2.6em}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+button.b{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Archivo,sans-serif;cursor:pointer}
+button.b:hover{border-color:var(--mv)}button.b:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
+
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+.opts label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+.opts select{min-height:44px;font:16px Archivo,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.opts select:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
+button.b.pri{background:var(--swap);border-color:var(--swap);color:#fff}
+button.b:disabled{opacity:.45;cursor:not-allowed}
+.capt{font-family:"Noto Sans Symbols 2","Segoe UI Symbol",sans-serif;font-size:20px;min-height:28px;letter-spacing:1px}
+h2{font-size:16px;margin:14px 0 6px}
+.moves{max-height:260px;overflow-y:auto;font-size:14px;border-top:1px solid var(--line);margin:0;padding:6px 0 0;list-style:none;counter-reset:n}
+.moves li{display:grid;grid-template-columns:2.4em 1fr 1fr;gap:6px;padding:3px 0;font-variant-numeric:tabular-nums}
+.moves li span:first-child{color:var(--mute)}
+.moves li.empty{display:block}
+.empty{color:var(--mute);font-size:14px}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details ul{padding-left:18px;margin:6px 0;font-size:14px}details li{margin:4px 0}
+.over{position:fixed;inset:0;background:rgba(10,8,12,.55);display:none;place-items:center;z-index:20;padding:16px}
+.over.on{display:grid}
+.dlg{background:var(--panel);color:var(--ink);border-radius:14px;padding:20px;max-width:360px;width:100%;text-align:center}
+.dlg h3{margin:0 0 12px;font-size:20px}
+.pick{display:flex;gap:10px;justify-content:center}
+.pick button{width:64px;height:64px;font-size:44px;border-radius:12px;border:1px solid var(--line);background:var(--lt);cursor:pointer;font-family:"Noto Sans Symbols 2","Segoe UI Symbol",sans-serif;line-height:1}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:13px;color:var(--mute);justify-content:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+@media(prefers-reduced-motion:no-preference){.pt,.g{transition:transform .12s}.sel .g,.sel .pt{transform:scale(1.08)}}
+
+[hidden]{display:none!important}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+.brand svg{width:40px;height:40px;flex:none}
+.brand b{font-size:clamp(26px,3.6vw,38px);line-height:1.05;font-weight:800}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav a:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
+.bad::before{content:"";position:absolute;inset:0;background:rgba(228,40,30,.55)}
+.pmeta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.tag{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.tag.hot{background:var(--swap);border-color:var(--swap);color:#fff}
+.pmsg{min-height:3em;font-size:15px;margin:6px 0 14px;overflow-wrap:anywhere}
+.pmsg.ok{color:light-dark(#11685f,#6fd3c3);font-weight:600}.pmsg.no{color:var(--swap);font-weight:600}
+.pdate{color:var(--mute);font-size:14px;margin:0 0 10px}
+.rules{max-width:70ch}.rules h2{font-size:22px;margin:22px 0 8px}.rules li{margin:6px 0}
+.foot{margin-top:36px;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="#play" aria-label="Porter Chess home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="#fffaf0" stroke="#2a1d16" stroke-width="4" stroke-linejoin="round"><path d="M62 7L32 48H49L41 82L69 35H54Z"/><path d="M18 93H82Q84 93 83 90L79 85H21L17 90Q16 93 18 93Z"/><path d="M24 85H76Q76 80 70 79H30Q24 80 24 85Z"/></g></svg><b>Porter Chess</b></a>
+  <nav><a id="nav-play" href="#play">Play</a><a id="nav-puzzle" href="#puzzle">Daily puzzle</a><a id="nav-rules" href="#rules">Rules</a></nav>
+</header>
+
+<section id="view-play">
+<div class="main">
+  <div>
+    <div class="stage"><div class="board" id="board" role="grid" aria-label="Porter chess board"></div></div>
+    <div class="legend"><span><i style="background:var(--mv)"></i>Move or capture</span><span><i style="background:var(--swap)"></i>Swap target</span><span><i style="background:var(--brass)"></i>Porter stand</span></div>
+  </div>
+  <aside class="panel">
+    <p class="status"><span class="dot" id="tdot"></span><span id="status">White to move</span></p>
+    <p class="hint" id="hint">Tap a piece or a porter on its stand.</p>
+    <div class="opts">
+      <label>Opponent<select id="mode"><option value="hh">Two players</option><option value="w">Engine, I play White</option><option value="b">Engine, I play Black</option></select></label>
+      <label>Engine strength<select id="lvl"><option value="0">Easy</option><option value="1" selected>Medium</option><option value="2">Hard</option></select></label>
+    </div>
+    <div class="btns">
+      <button class="b" id="undo">Undo</button>
+      <button class="b" id="flip">Flip board</button>
+      <button class="b" id="copy">Copy moves</button>
+      <button class="b pri" id="new">New game</button>
+    </div>
+    <div class="capt" id="capW" aria-label="Taken by White"></div>
+    <div class="capt" id="capB" aria-label="Taken by Black"></div>
+    <h2>Moves</h2>
+    <ol class="moves" id="moves"></ol>
+  </aside>
+</div>
+</section>
+
+<section id="view-puzzle" hidden>
+<div class="main">
+  <div>
+    <div class="stage"><div class="board" id="pboard" role="grid" aria-label="Puzzle board"></div></div>
+  </div>
+  <aside class="panel">
+    <p class="status" id="ptitle">Daily puzzle</p>
+    <p class="pdate" id="pdate"></p>
+    <div class="pmeta"><span class="tag hot" id="ptype"></span><span class="tag" id="ptheme"></span></div>
+    <p class="status" style="font-size:18px" id="pstatus">Loading puzzles…</p>
+    <p class="pmsg" id="pmsg" aria-live="polite"></p>
+    <div class="btns">
+      <button class="b pri" id="pshare" hidden>Share result</button>
+      <button class="b" id="pshow">Show solution</button>
+      <button class="b" id="preset">Restart</button>
+    </div>
+    <div class="btns">
+      <button class="b" id="pprev">Previous</button>
+      <button class="b" id="pnext">Next</button>
+    </div>
+    <p class="hint" id="pstats"></p>
+  </aside>
+</div>
+</section>
+
+<section id="view-rules" hidden>
+<div class="rules">
+  <p class="sub">Porter Chess is standard chess plus one new piece. Everything not listed here follows the normal rules of chess.</p>
+  <h2>The porter</h2>
+  <ul>
+    <li>Each side has two porters. They start on stands left of the a-file and right of the h-file on their own back rank.</li>
+    <li>Stands are not real squares. No other piece can go there, and a porter on its stand cannot be attacked.</li>
+    <li>Bringing a porter in counts as a move. From its stand it moves like a queen (along the back rank or diagonally) or jumps like a knight, onto an empty square.</li>
+    <li>On the board it moves like a queen or a knight, to empty squares only.</li>
+  </ul>
+  <h2>Swapping</h2>
+  <ul>
+    <li>Instead of moving, a porter can swap places with any of its own pieces anywhere on the board: king, queen, rook, bishop or knight.</li>
+    <li>It cannot swap with pawns, with the other porter, or with enemy pieces.</li>
+    <li>A swap with the king is allowed only if the porter's square is not attacked. A swap can get the king out of check.</li>
+    <li>Swapping the king or a rook removes that castling right.</li>
+  </ul>
+  <h2>What a porter cannot do</h2>
+  <ul>
+    <li>It never captures, so it never gives check and never defends a square.</li>
+    <li>It can be captured like any piece, including by the king.</li>
+    <li>A swap is not a capture and does not reset the 50-move count. Threefold repetition is a draw.</li>
+  </ul>
+  <h2>Notation</h2>
+  <ul>
+    <li>T is the porter. T@a3 brings a porter in on a3. Tc4⇄Qd1 swaps the porter on c4 with the queen on d1.</li>
+  </ul>
+</div>
+</section>
+<p class="foot">Porter Chess. A new puzzle every day.</p>
+</div>
+<div class="over" id="promo"><div class="dlg"><h3>Promote to</h3><div class="pick" id="pick"></div></div></div>
+<script src="js/core.js"></script>
+<script src="js/search.js"></script>
+<script src="js/board.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
