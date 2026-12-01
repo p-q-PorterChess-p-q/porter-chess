@@ -1,11 +1,10 @@
 name: Deploy site
 
-# Publishes the site to GitHub Pages on every push to main and after each
-# daily puzzle run, so new puzzles always go live.
-# Requires Settings -> Pages -> Source: "GitHub Actions".
+# Publishes the site after each Daily puzzle run. Commits made by GitHub
+# Actions don't trigger the normal branch-based Pages build, so without this
+# the nightly puzzles would not go live. Ordinary pushes are deployed by the
+# branch build, so this workflow does not run on push (avoids two deploys racing).
 on:
-  push:
-    branches: [main]
   workflow_run:
     workflows: ["Daily puzzle"]
     types: [completed]
