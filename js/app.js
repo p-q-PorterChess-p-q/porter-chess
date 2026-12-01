@@ -197,8 +197,16 @@ const Puz = (() => {
     $('pshare').hidden = state !== 'solved'; $('pshow').hidden = state === 'solved' || state === 'shown';
     const st = store.get('streak', { n: 0 }); const solvedCount = list.filter(p => (store.get('p' + p.id, {}) || {}).solved).length;
     $('pstats').textContent = `Solved ${solvedCount} of ${list.length}` + (st.n ? ` · streak ${st.n} day${st.n > 1 ? 's' : ''}` : '');
+    const SHORT = { mate1: 'Mate 1', mate2: 'Mate 2', shot: 'Win' }, t = today();
+    $('pgrid').innerHTML = list.map((p, i) => {
+      const done = (store.get('p' + p.id, {}) || {}).solved, cls = ['pz'];
+      if (i === idx) cls.push('on'); if (done) cls.push('done'); if (p.date === t) cls.push('today');
+      return `<button class="${cls.join(' ')}" data-i="${i}" aria-label="Puzzle ${p.id}, ${TYPE[p.type]}${p.date === t ? ', today' : ''}${done ? ', solved' : ''}"${i === idx ? ' aria-current="true"' : ''}><b>#${p.id}</b><span>${p.date === t ? 'Today' : SHORT[p.type]}</span></button>`;
+    }).join('');
   }
   $('pboard').addEventListener('click', e => { const c = e.target.closest('button.c'); if (!c || state !== 'play') return; pick.click(+c.dataset.r, +c.dataset.f); render(); });
+  $('pgrid').addEventListener('click', e => { const b = e.target.closest('button.pz'); if (!b) return; idx = +b.dataset.i; load();
+    const top = $('pboard').getBoundingClientRect().top; if (top < 0) $('pboard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('pprev').addEventListener('click', () => { if (idx > 0) { idx--; load(); } });
   $('pnext').addEventListener('click', () => { if (idx < list.length - 1) { idx++; load(); } });
   $('preset').addEventListener('click', () => load());
