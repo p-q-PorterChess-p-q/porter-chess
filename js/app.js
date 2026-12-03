@@ -5,11 +5,12 @@ const store = { get(k, d) { try { const v = localStorage.getItem('pc-' + k); ret
                 set(k, v) { try { localStorage.setItem('pc-' + k, JSON.stringify(v)); } catch (e) {} } };
 
 // ---------------- router ----------------
-const VIEWS = ['play', 'puzzle', 'rules'];
+const VIEWS = ['play', 'puzzle', 'analysis', 'rules'];
 function route() {
   let v = location.hash.replace('#', ''); if (!VIEWS.includes(v)) v = 'play';
   for (const n of VIEWS) { $('view-' + n).hidden = n !== v; $('nav-' + n).setAttribute('aria-current', n === v ? 'page' : 'false'); }
   if (v === 'puzzle') Puz.show();
+  if (v === 'analysis') Ana.show();
 }
 addEventListener('hashchange', route);
 
@@ -26,7 +27,7 @@ $('promo').addEventListener('click', e => { if (e.target.id === 'promo') { promo
 // ---------------- engine (worker with main-thread fallback) ----------------
 const Eng = (() => {
   let worker = null, pend = {}, id = 0;
-  try { worker = new Worker('js/worker.js?v=202612011528'); worker.onmessage = e => { const f = pend[e.data.id]; delete pend[e.data.id]; f && f(e.data.r); };
+  try { worker = new Worker('js/worker.js?v=202612031133'); worker.onmessage = e => { const f = pend[e.data.id]; delete pend[e.data.id]; f && f(e.data.r); };
         worker.onerror = ev => { ev.preventDefault && ev.preventDefault(); kill(); }; } catch (e) { worker = null; }
   function kill() { try { worker && worker.terminate(); } catch (e) {} worker = null; const ps = pend; pend = {}; for (const k in ps) ps[k](null, true); }
   function think(s, o) {
@@ -42,13 +43,15 @@ const Eng = (() => {
   return { think };
 })();
 
-// ---------------- Play view ----------------
-const Play = (() => {
+// ---------------- game controller (used by Play and Analysis) ----------------
+function createGame(px, opts = {}) {
+  let startPos = opts.start || init; const isActive = opts.isActive || (() => true);
+  const newLabel = $(px + 'new').textContent;
   const LV = [{ ms: 250, depth: 2, noise: 150 }, { ms: 900 }, { ms: 3000 }];
   let S, hist, log, reps, all, flip = false, over = null, lastMv = null, mode = 'hh', thinking = false, req = 0, paused = false;
   const pick = makePicker(() => S, () => all, { onMove: m => play(m), onPromo: ms => askPromo(ms, S.turn, play) });
   const engSide = () => mode === 'w' ? 'b' : mode === 'b' ? 'w' : mode === 'ee' ? S.turn : null;
-  function reset() { req++; thinking = false; S = init(); hist = []; log = []; reps = {}; reps[key(S)] = 1; lastMv = null; over = null; pick.clear(); refresh(); }
+  function reset() { req++; thinking = false; S = startPos(); hist = []; log = []; reps = {}; reps[key(S)] = 1; lastMv = null; over = null; pick.clear(); refresh(); }
   function refresh() {
     all = over ? [] : legalMoves(S);
     if (!over) {
@@ -68,18 +71,18 @@ const Play = (() => {
     pick.clear(); refresh();
   }
   async function engine() {
-    if (over || thinking || S.turn !== engSide() || (mode === 'ee' && paused)) return;
+    if (!isActive() || over || thinking || S.turn !== engSide() || (mode === 'ee' && paused)) return;
     thinking = true; render(); const my = ++req;
-    const r = await Eng.think(S, { ...LV[+$('lvl').value], hist: Object.keys(reps) });
+    const r = await Eng.think(S, { ...LV[+$(px + 'lvl').value], hist: Object.keys(reps) });
     if (my !== req) return; thinking = false;
     const m = r && all.find(x => mkey(x) === mkey(r.m)); if (m) play(m); else render();
   }
   function render() {
-    $('board').innerHTML = boardHTML(S, { flip, sel: pick.sel, moves: pick.moves, lastMv, check: !over && inCheck(S, S.turn) ? kpos(S, S.turn) : null });
+    $(px + 'board').innerHTML = boardHTML(S, { flip, sel: pick.sel, moves: pick.moves, lastMv, check: !over && inCheck(S, S.turn) ? kpos(S, S.turn) : null });
     const side = S.turn === 'w' ? 'White' : 'Black';
-    $('tdot').style.background = S.turn === 'w' ? '#fffaf0' : '#211a1f';
-    $('status').textContent = over || (thinking ? (mode === 'ee' ? side + ' engine thinking…' : 'Engine thinking…') : (mode === 'ee' && paused ? 'Paused, ' + side.toLowerCase() + ' to move' : side + ' to move' + (inCheck(S, S.turn) ? ', in check' : '')));
-    $('pause').hidden = mode !== 'ee' || !!over; $('pause').textContent = paused ? 'Resume' : 'Pause';
+    $(px + 'tdot').style.background = S.turn === 'w' ? '#fffaf0' : '#211a1f';
+    $(px + 'status').textContent = over || (thinking ? (mode === 'ee' ? side + ' engine thinking…' : 'Engine thinking…') : (mode === 'ee' && paused ? 'Paused, ' + side.toLowerCase() + ' to move' : side + ' to move' + (inCheck(S, S.turn) ? ', in check' : '')));
+    $(px + 'pause').hidden = mode !== 'ee' || !!over; $(px + 'pause').textContent = paused ? 'Resume' : 'Pause';
     let hint = 'Tap a piece or a porter on its stand.';
     if (over) hint = 'Game over. Undo to go back or start a new game.';
     else if (mode === 'ee') hint = paused ? 'Paused. Undo steps back one move, Resume carries on.' : 'The engine is playing both sides. Pause any time.';
@@ -89,34 +92,41 @@ const Play = (() => {
       else if (p.t === 'T') hint = 'Teal dots move the porter. Coral rings swap it with that piece.';
       else hint = pick.moves.length ? 'Pick a square.' : 'That piece has no legal move.';
     }
-    $('hint').textContent = hint;
-    $('undo').disabled = !hist.length; $('lvl').disabled = mode === 'hh';
+    $(px + 'hint').textContent = hint;
+    $(px + 'undo').disabled = !hist.length; $(px + 'lvl').disabled = mode === 'hh';
     const cnt = { w: {}, b: {} };
     for (const row of S.b) for (const p of row) if (p) cnt[p.c][p.t] = (cnt[p.c][p.t] || 0) + 1;
     for (const c of 'wb') cnt[c].T = (cnt[c].T || 0) + S.res[c].L + S.res[c].R;
     const full = { Q: 1, R: 2, B: 2, N: 2, P: 8, T: 2 };
     const lost = c => Object.keys(full).map(t => { const n = Math.max(0, full[t] - (cnt[c][t] || 0)); return (t === 'T' ? 'T ' : GL[t] + '︎').repeat(n); }).join('');
-    $('capW').textContent = lost('b') ? 'White took ' + lost('b') : '';
-    $('capB').textContent = lost('w') ? 'Black took ' + lost('w') : '';
-    const ml = $('moves');
+    $(px + 'capW').textContent = lost('b') ? 'White took ' + lost('b') : '';
+    $(px + 'capB').textContent = lost('w') ? 'Black took ' + lost('w') : '';
+    const ml = $(px + 'moves');
     if (!log.length) ml.innerHTML = '<li class="empty">No moves yet.</li>';
     else { let s = ''; for (let i = 0; i < log.length; i += 2) s += `<li><span>${i / 2 + 1}.</span><span>${log[i]}</span><span>${log[i + 1] || ''}</span></li>`; ml.innerHTML = s; ml.scrollTop = ml.scrollHeight; }
   }
-  $('board').addEventListener('click', e => { const c = e.target.closest('button.c'); if (!c || over || thinking || S.turn === engSide()) return; pick.click(+c.dataset.r, +c.dataset.f); render(); });
-  $('undo').addEventListener('click', () => { if (!hist.length) return; req++; thinking = false;
+  $(px + 'board').addEventListener('click', e => { const c = e.target.closest('button.c'); if (!c || !isActive() || over || thinking || S.turn === engSide()) return; pick.click(+c.dataset.r, +c.dataset.f); render(); });
+  $(px + 'undo').addEventListener('click', () => { if (!hist.length) return; req++; thinking = false;
     if (mode === 'ee') paused = true;
     let h = hist.pop(); while (mode !== 'ee' && engSide() && h.S.turn === engSide() && hist.length) h = hist.pop();
     S = h.S; log = h.log; reps = h.reps; lastMv = h.lastMv; over = null; pick.clear(); refresh(); });
-  $('flip').addEventListener('click', () => { flip = !flip; render(); });
-  $('pause').addEventListener('click', () => { paused = !paused; if (paused) { req++; thinking = false; } render(); if (!paused) setTimeout(engine, 0); });
-  $('mode').addEventListener('change', () => { mode = $('mode').value; flip = mode === 'b'; paused = false; req++; thinking = false; pick.clear(); refresh(); });
-  $('new').addEventListener('click', () => { const b = $('new');
-    if (log.length && !over && b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Tap again to reset'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'New game'; }, 2500); return; }
-    b.dataset.arm = ''; b.textContent = 'New game'; reset(); });
-  $('copy').addEventListener('click', () => { let s = ''; for (let i = 0; i < log.length; i += 2) s += (i / 2 + 1) + '. ' + log[i] + (log[i + 1] ? ' ' + log[i + 1] : '') + ' ';
-    copyText(s.trim() || '(no moves)', $('copy'), 'Copy moves'); });
-  return { reset };
-})();
+  $(px + 'flip').addEventListener('click', () => { flip = !flip; render(); });
+  $(px + 'pause').addEventListener('click', () => { paused = !paused; if (paused) { req++; thinking = false; } render(); if (!paused) setTimeout(engine, 0); });
+  $(px + 'mode').addEventListener('change', () => { mode = $(px + 'mode').value; flip = mode === 'b'; paused = false; req++; thinking = false; pick.clear(); refresh(); });
+  $(px + 'new').addEventListener('click', () => { const b = $(px + 'new');
+    if (log.length && !over && b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Tap again to reset'; setTimeout(() => { b.dataset.arm = ''; b.textContent = newLabel; }, 2500); return; }
+    b.dataset.arm = ''; b.textContent = newLabel; reset(); });
+  $(px + 'copy').addEventListener('click', () => { let s = ''; for (let i = 0; i < log.length; i += 2) s += (i / 2 + 1) + '. ' + log[i] + (log[i + 1] ? ' ' + log[i + 1] : '') + ' ';
+    copyText(s.trim() || '(no moves)', $(px + 'copy'), 'Copy moves'); });
+  return {
+    reset,
+    start(S0) { const snap = JSON.parse(JSON.stringify(S0)); startPos = () => JSON.parse(JSON.stringify(snap)); reset(); },
+    stop() { req++; thinking = false; },
+    get state() { return S; }, get over() { return over; }, get thinking() { return thinking; }, get reps() { return reps; },
+    render
+  };
+}
+const Play = createGame('');
 
 function copyText(t, btn, label) {
   const done = x => { btn.textContent = x; setTimeout(() => btn.textContent = label, 1800); };
@@ -220,6 +230,91 @@ const Puz = (() => {
     copyText(`Porter Chess puzzle #${P.id} ⚡ ${TYPE[P.type]}, solved ${tries === 1 ? 'first try' : 'in ' + tries + ' tries'}\n${url}`, $('pshare'), 'Share result');
   });
   return { show };
+})();
+
+
+// ---------------- Analysis view ----------------
+const Ana = (() => {
+  let phase = 'setup', tool = 'wK', E, flip = false, shown = false;
+  const blank = () => ({ b: Array.from({ length: 8 }, () => Array(8).fill(null)), res: { w: { L: 0, R: 0 }, b: { L: 0, R: 0 } }, turn: 'w' });
+  const fromState = s => ({ b: s.b.map(r => r.map(p => p ? { ...p } : null)), res: { w: { ...s.res.w }, b: { ...s.res.b } }, turn: s.turn });
+  E = fromState(init());
+  const game = createGame('a-', { start: init, isActive: () => phase === 'play' });
+  const castling = b => {
+    const at = (r, f, c, t) => { const p = b[r][f]; return !!p && p.c === c && p.t === t; };
+    return { wK: +(at(0, 4, 'w', 'K') && at(0, 7, 'w', 'R')), wQ: +(at(0, 4, 'w', 'K') && at(0, 0, 'w', 'R')),
+             bK: +(at(7, 4, 'b', 'K') && at(7, 7, 'b', 'R')), bQ: +(at(7, 4, 'b', 'K') && at(7, 0, 'b', 'R')) };
+  };
+  const toState = () => ({ b: E.b.map(r => r.map(p => p ? { ...p } : null)), turn: E.turn, cr: castling(E.b), ep: null, hm: 0, res: { w: { ...E.res.w }, b: { ...E.res.b } } });
+  const porters = c => E.b.flat().filter(p => p && p.c === c && p.t === 'T').length + E.res[c].L + E.res[c].R;
+  const err = t => { $('a-err').textContent = t || ''; };
+  function validate() {
+    const S = toState(), kings = c => S.b.flat().filter(p => p && p.c === c && p.t === 'K').length;
+    if (kings('w') !== 1 || kings('b') !== 1) return 'Each side needs exactly one king.';
+    if (inCheck(S, S.turn === 'w' ? 'b' : 'w')) return (S.turn === 'w' ? 'Black' : 'White') + ' is in check but it is ' + (S.turn === 'w' ? 'White' : 'Black') + "'s move. Switch the side to move.";
+    return null;
+  }
+  function renderSetup() {
+    $('a-board').innerHTML = boardHTML(toState(), { flip });
+    $('a-turn').value = E.turn;
+    for (const b of document.querySelectorAll('#a-pal button')) b.setAttribute('aria-pressed', String(b.dataset.p === tool));
+  }
+  function setPhase(ph) {
+    phase = ph; $('a-setup').hidden = ph !== 'setup'; $('a-play').hidden = ph !== 'play'; $('a-pal').hidden = ph !== 'setup';
+    $('a-bestout').textContent = '';
+    if (ph === 'setup') { game.stop(); renderSetup(); }
+  }
+  function editClick(r, f) {
+    err('');
+    if (f === -1 || f === 8) {
+      if (r !== 0 && r !== 7) return;
+      const c = r === 0 ? 'w' : 'b', side = f === -1 ? 'L' : 'R';
+      if (!E.res[c][side] && porters(c) >= 2) return err('Each side can have at most two porters.');
+      E.res[c][side] = E.res[c][side] ? 0 : 1; return renderSetup();
+    }
+    const cur = E.b[r][f];
+    if (tool === 'x') { E.b[r][f] = null; return renderSetup(); }
+    const c = tool[0], t = tool[1];
+    if (cur && cur.c === c && cur.t === t) { E.b[r][f] = null; return renderSetup(); }
+    if (t === 'P' && (r === 0 || r === 7)) return err('Pawns cannot stand on the first or last rank.');
+    if (t === 'T' && porters(c) >= 2 && !(cur && cur.t === 'T' && cur.c === c)) return err('Each side can have at most two porters. Remove one from a stand first.');
+    if (t === 'K') for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const p = E.b[i][j]; if (p && p.c === c && p.t === 'K') E.b[i][j] = null; }
+    E.b[r][f] = { c, t }; renderSetup();
+  }
+  function startPlay() {
+    const e = validate(); if (e) return err(e);
+    err(''); setPhase('play'); game.start(toState());
+  }
+  async function best() {
+    const S = game.state; if (game.over || game.thinking) return;
+    const out = $('a-bestout'), btn = $('a-best'); btn.disabled = true; out.textContent = 'Thinking…';
+    const r = await Eng.think(S, { ms: 2000, hist: Object.keys(game.reps) });
+    btn.disabled = false;
+    if (phase !== 'play' || game.state !== S) { out.textContent = ''; return; }
+    if (!r || !r.m) { out.textContent = 'No legal moves.'; return; }
+    const m = legalMoves(S).find(x => mkey(x) === mkey(r.m)), n = apply(S, m);
+    let ev; const v = r.v, MATEV = 100000;
+    if (Math.abs(v) > MATEV - 200) { const plies = MATEV - Math.abs(v), mv = Math.ceil(plies / 2); ev = (v > 0 ? (S.turn === 'w' ? 'White' : 'Black') : (S.turn === 'w' ? 'Black' : 'White')) + ' mates in ' + mv; }
+    else { const w = (S.turn === 'w' ? v : -v) / 100; ev = (w > 0 ? '+' : '') + w.toFixed(1) + ' (plus is good for White)'; }
+    out.textContent = `Best for ${S.turn === 'w' ? 'White' : 'Black'}: ${san(S, m, n)}. Evaluation ${ev}. Depth ${r.depth}.`;
+  }
+  $('a-board').addEventListener('click', e => { if (phase !== 'setup') return; const c = e.target.closest('button.c'); if (!c) return; editClick(+c.dataset.r, +c.dataset.f); });
+  $('a-pal').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tool = b.dataset.p; renderSetup(); });
+  $('a-turn').addEventListener('change', () => { E.turn = $('a-turn').value; err(''); renderSetup(); });
+  $('a-startpos').addEventListener('click', () => { E = fromState(init()); err(''); renderSetup(); });
+  $('a-clear').addEventListener('click', () => { E = blank(); err(''); renderSetup(); });
+  $('a-sflip').addEventListener('click', () => { flip = !flip; renderSetup(); });
+  $('a-go').addEventListener('click', startPlay);
+  $('a-edit').addEventListener('click', () => { E = fromState(game.state); setPhase('setup'); });
+  $('a-best').addEventListener('click', best);
+  $('a-copycode').addEventListener('click', () => copyText(enc(toState()), $('a-copycode'), 'Copy position code'));
+  $('a-load').addEventListener('click', () => {
+    const code = $('a-code').value.trim();
+    try { const s = dec(code); if (s.b.length !== 8 || s.b.some(r => r.length !== 8 || r.some(p => p && !'KQRBNPT'.includes(p.t))) || !'wb'.includes(s.turn)) throw 0;
+      E = fromState(s); err(''); renderSetup(); $('a-code').value = ''; }
+    catch (x) { err('That code is not a valid position.'); }
+  });
+  return { show() { if (!shown) { shown = true; setPhase('setup'); } else if (phase === 'setup') renderSetup(); else game.render(); } };
 })();
 
 const sb = $('snd'); const sl = () => { sb.textContent = Sound.muted ? 'Sound off' : 'Sound on'; sb.setAttribute('aria-pressed', String(!Sound.muted)); };

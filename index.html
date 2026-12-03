@@ -107,6 +107,13 @@ nav a:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
 .pz.done::after{content:"✓";position:absolute;top:2px;right:6px;font-size:12px;color:light-dark(#11685f,#6fd3c3)}
 .pz.today{background:var(--swap);border-color:var(--swap);color:#fff}.pz.today span{color:#fff}
 .pz:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
+.pal{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;max-width:700px;margin:12px auto 0}
+.pal button{aspect-ratio:1;border-radius:10px;border:1px solid var(--line);background:var(--lt);display:grid;place-items:center;cursor:pointer;container-type:inline-size;padding:0;min-height:40px}
+.pal button .g{font-size:70cqw}.pal button .pt{width:80%;height:80%}
+.pal button[aria-pressed=true]{outline:3px solid var(--swap);outline-offset:1px}
+.pal .erase{grid-column:span 2;aspect-ratio:auto;background:var(--bg);color:var(--ink);font:600 14px Archivo,sans-serif}
+.pal button:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
+.codebox{display:flex;gap:8px}.codebox input{flex:1;min-height:44px;font:16px Archivo,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
 .foot{margin-top:36px;color:var(--mute);font-size:13px}
 </style>
 </head>
@@ -114,7 +121,7 @@ nav a:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
 <div class="wrap">
 <header class="top">
   <a class="brand" href="#play" aria-label="Porter Chess home"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="#fffaf0" stroke="#2a1d16" stroke-width="4" stroke-linejoin="round"><path d="M62 7L32 48H49L41 82L69 35H54Z"/><path d="M18 93H82Q84 93 83 90L79 85H21L17 90Q16 93 18 93Z"/><path d="M24 85H76Q76 80 70 79H30Q24 80 24 85Z"/></g></svg><b>Porter Chess</b></a>
-  <nav><a id="nav-play" href="#play">Play</a><a id="nav-puzzle" href="#puzzle">Daily puzzle</a><a id="nav-rules" href="#rules">Rules</a><button id="snd" class="navbtn" type="button">Sound on</button></nav>
+  <nav><a id="nav-play" href="#play">Play</a><a id="nav-puzzle" href="#puzzle">Daily puzzle</a><a id="nav-analysis" href="#analysis">Analysis</a><a id="nav-rules" href="#rules">Rules</a><button id="snd" class="navbtn" type="button">Sound on</button></nav>
 </header>
 
 <section id="view-play">
@@ -172,6 +179,58 @@ nav a:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
 </div>
 </section>
 
+
+<section id="view-analysis" hidden>
+<div class="main">
+  <div>
+    <div class="stage"><div class="board" id="a-board" role="grid" aria-label="Analysis board"></div></div>
+    <div class="pal" id="a-pal" aria-label="Pieces to place"><button type="button" data-p="wK" aria-label="White king"><span class="g w">♚︎</span></button><button type="button" data-p="wQ" aria-label="White queen"><span class="g w">♛︎</span></button><button type="button" data-p="wR" aria-label="White rook"><span class="g w">♜︎</span></button><button type="button" data-p="wB" aria-label="White bishop"><span class="g w">♝︎</span></button><button type="button" data-p="wN" aria-label="White knight"><span class="g w">♞︎</span></button><button type="button" data-p="wP" aria-label="White pawn"><span class="g w">♟︎</span></button><button type="button" data-p="wT" aria-label="White porter"><svg class="pt" viewBox="0 0 100 100" aria-hidden="true"><g fill="#fffaf0" stroke="#2a1d16" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M62 7L32 48H49L41 82L69 35H54Z"/><path d="M18 93H82Q84 93 83 90L79 85H21L17 90Q16 93 18 93Z"/><path d="M24 85H76Q76 80 70 79H30Q24 80 24 85Z"/></g></svg></button><button type="button" data-p="bK" aria-label="Black king"><span class="g b">♚︎</span></button><button type="button" data-p="bQ" aria-label="Black queen"><span class="g b">♛︎</span></button><button type="button" data-p="bR" aria-label="Black rook"><span class="g b">♜︎</span></button><button type="button" data-p="bB" aria-label="Black bishop"><span class="g b">♝︎</span></button><button type="button" data-p="bN" aria-label="Black knight"><span class="g b">♞︎</span></button><button type="button" data-p="bP" aria-label="Black pawn"><span class="g b">♟︎</span></button><button type="button" data-p="bT" aria-label="Black porter"><svg class="pt" viewBox="0 0 100 100" aria-hidden="true"><g fill="#241c22" stroke="#8a7563" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M62 7L32 48H49L41 82L69 35H54Z"/><path d="M18 93H82Q84 93 83 90L79 85H21L17 90Q16 93 18 93Z"/><path d="M24 85H76Q76 80 70 79H30Q24 80 24 85Z"/></g></svg></button><button type="button" data-p="x" aria-label="Eraser" class="erase">Erase</button></div>
+  </div>
+  <aside class="panel">
+    <div id="a-setup">
+      <p class="status">Set up a position</p>
+      <p class="hint">Pick a piece under the board, then tap squares to place it. Tap the same piece again to remove it. Tap a stand to add or remove a porter there.</p>
+      <div class="opts">
+        <label>Side to move<select id="a-turn"><option value="w">White</option><option value="b">Black</option></select></label>
+        <label>&nbsp;<button class="b" id="a-sflip" type="button">Flip board</button></label>
+      </div>
+      <div class="btns">
+        <button class="b" id="a-startpos" type="button">Start position</button>
+        <button class="b" id="a-clear" type="button">Clear board</button>
+        <button class="b pri" id="a-go" type="button">Play from here</button>
+      </div>
+      <p class="pmsg no" id="a-err" aria-live="polite"></p>
+      <h2>Share a position</h2>
+      <div class="btns"><button class="b" id="a-copycode" type="button">Copy position code</button></div>
+      <div class="codebox"><input id="a-code" aria-label="Position code" placeholder="Paste a position code"><button class="b" id="a-load" type="button">Load</button></div>
+    </div>
+    <div id="a-play" hidden>
+      <p class="status"><span class="dot" id="a-tdot"></span><span id="a-status">White to move</span></p>
+      <p class="hint" id="a-hint"></p>
+      <div class="opts">
+        <label>Opponent<select id="a-mode"><option value="hh">Two players</option><option value="w">Engine, I play White</option><option value="b">Engine, I play Black</option><option value="ee">Engine vs engine</option></select></label>
+        <label>Engine strength<select id="a-lvl"><option value="0">Easy</option><option value="1" selected>Medium</option><option value="2">Hard</option></select></label>
+      </div>
+      <div class="btns">
+        <button class="b pri" id="a-pause" hidden>Pause</button>
+        <button class="b" id="a-undo">Undo</button>
+        <button class="b" id="a-flip">Flip board</button>
+        <button class="b" id="a-copy">Copy moves</button>
+        <button class="b" id="a-new">Restart</button>
+      </div>
+      <div class="btns">
+        <button class="b" id="a-best" type="button">Show best move</button>
+        <button class="b pri" id="a-edit" type="button">Edit position</button>
+      </div>
+      <p class="pmsg" id="a-bestout" aria-live="polite"></p>
+      <div class="capt" id="a-capW"></div>
+      <div class="capt" id="a-capB"></div>
+      <h2>Moves</h2>
+      <ol class="moves" id="a-moves"></ol>
+    </div>
+  </aside>
+</div>
+</section>
 <section id="view-rules" hidden>
 <div class="rules">
   <p class="sub">Porter Chess is standard chess plus one new piece. Everything not listed here follows the normal rules of chess.</p>
@@ -204,10 +263,10 @@ nav a:focus-visible{outline:3px solid var(--mv);outline-offset:2px}
 <p class="foot">Porter Chess. A new puzzle every day.</p>
 </div>
 <div class="over" id="promo"><div class="dlg"><h3>Promote to</h3><div class="pick" id="pick"></div></div></div>
-<script src="js/core.js?v=202612011528"></script>
-<script src="js/search.js?v=202612011528"></script>
-<script src="js/board.js?v=202612011528"></script>
-<script src="js/sound.js?v=202612011528"></script>
-<script src="js/app.js?v=202612011528"></script>
+<script src="js/core.js?v=202612031133"></script>
+<script src="js/search.js?v=202612031133"></script>
+<script src="js/board.js?v=202612031133"></script>
+<script src="js/sound.js?v=202612031133"></script>
+<script src="js/app.js?v=202612031133"></script>
 </body>
 </html>
