@@ -27,7 +27,7 @@ $('promo').addEventListener('click', e => { if (e.target.id === 'promo') { promo
 // ---------------- engine (worker with main-thread fallback) ----------------
 const Eng = (() => {
   let worker = null, pend = {}, id = 0;
-  try { worker = new Worker('js/worker.js?v=202612031133'); worker.onmessage = e => { const f = pend[e.data.id]; delete pend[e.data.id]; f && f(e.data.r); };
+  try { worker = new Worker('js/worker.js?v=202612031433'); worker.onmessage = e => { const f = pend[e.data.id]; delete pend[e.data.id]; f && f(e.data.r); };
         worker.onerror = ev => { ev.preventDefault && ev.preventDefault(); kill(); }; } catch (e) { worker = null; }
   function kill() { try { worker && worker.terminate(); } catch (e) {} worker = null; const ps = pend; pend = {}; for (const k in ps) ps[k](null, true); }
   function think(s, o) {
@@ -47,11 +47,14 @@ const Eng = (() => {
 function createGame(px, opts = {}) {
   let startPos = opts.start || init; const isActive = opts.isActive || (() => true);
   const newLabel = $(px + 'new').textContent;
+  const count = st => { const c = { w: {}, b: {} }; for (const row of st.b) for (const p of row) if (p) c[p.c][p.t] = (c[p.c][p.t] || 0) + 1;
+    for (const k of 'wb') c[k].T = (c[k].T || 0) + st.res[k].L + st.res[k].R; return c; };
+  let base = count(init());
   const LV = [{ ms: 250, depth: 2, noise: 150 }, { ms: 900 }, { ms: 3000 }];
   let S, hist, log, reps, all, flip = false, over = null, lastMv = null, mode = 'hh', thinking = false, req = 0, paused = false;
   const pick = makePicker(() => S, () => all, { onMove: m => play(m), onPromo: ms => askPromo(ms, S.turn, play) });
   const engSide = () => mode === 'w' ? 'b' : mode === 'b' ? 'w' : mode === 'ee' ? S.turn : null;
-  function reset() { req++; thinking = false; S = startPos(); hist = []; log = []; reps = {}; reps[key(S)] = 1; lastMv = null; over = null; pick.clear(); refresh(); }
+  function reset() { req++; thinking = false; S = startPos(); base = count(S); hist = []; log = []; reps = {}; reps[key(S)] = 1; lastMv = null; over = null; pick.clear(); refresh(); }
   function refresh() {
     all = over ? [] : legalMoves(S);
     if (!over) {
@@ -94,13 +97,11 @@ function createGame(px, opts = {}) {
     }
     $(px + 'hint').textContent = hint;
     $(px + 'undo').disabled = !hist.length; $(px + 'lvl').disabled = mode === 'hh';
-    const cnt = { w: {}, b: {} };
-    for (const row of S.b) for (const p of row) if (p) cnt[p.c][p.t] = (cnt[p.c][p.t] || 0) + 1;
-    for (const c of 'wb') cnt[c].T = (cnt[c].T || 0) + S.res[c].L + S.res[c].R;
-    const full = { Q: 1, R: 2, B: 2, N: 2, P: 8, T: 2 };
-    const lost = c => Object.keys(full).map(t => { const n = Math.max(0, full[t] - (cnt[c][t] || 0)); return (t === 'T' ? 'T ' : GL[t] + '︎').repeat(n); }).join('');
-    $(px + 'capW').textContent = lost('b') ? 'White took ' + lost('b') : '';
-    $(px + 'capB').textContent = lost('w') ? 'Black took ' + lost('w') : '';
+    const cnt = count(S), ORDER = ['Q', 'R', 'B', 'N', 'T', 'P'];
+    const lost = c => ORDER.map(t => { const n = Math.max(0, (base[c][t] || 0) - (cnt[c][t] || 0)); return (t === 'T' ? porterSVG(c).replace('class="pt"', 'class="ptc"') : `<span class="g ${c}">${GL[t]}\uFE0E</span>`).repeat(n); }).join('');
+    const lw = lost('b'), lb = lost('w');
+    $(px + 'capW').innerHTML = lw ? '<span class="lbl">White took</span>' + lw : '';
+    $(px + 'capB').innerHTML = lb ? '<span class="lbl">Black took</span>' + lb : '';
     const ml = $(px + 'moves');
     if (!log.length) ml.innerHTML = '<li class="empty">No moves yet.</li>';
     else { let s = ''; for (let i = 0; i < log.length; i += 2) s += `<li><span>${i / 2 + 1}.</span><span>${log[i]}</span><span>${log[i + 1] || ''}</span></li>`; ml.innerHTML = s; ml.scrollTop = ml.scrollHeight; }
