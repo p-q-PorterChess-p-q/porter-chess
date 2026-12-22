@@ -70,5 +70,7 @@
 {"id":69,"date":"2027-02-01","fen":"T.K..B.NPPT.P.PP..qPnR....Bn...p...b....ppQtp.k...rp...r..b.....|b|0000|-|0000|1","type":"mate2","theme":"mate in 2","sol":["m2,2,1,2","s0,0,0,2","m1,2,0,2"],"line":["Qc3xc2+","Ta1⇄Kc1","Qc2xc1#"]},
 {"id":70,"date":"2027-02-02","fen":"KR.R....P....PP.p..B.......t.T.PN.b.p....P.kr..p.q...........r..|b|0000|-|0000|16","type":"mate2","theme":"swap into mate","sol":["s3,3,6,1","m0,1,1,1","m3,3,1,1"],"line":["Td4⇄Qb7+","Rb1-b2","Qd4xb2#"]},
 {"id":71,"date":"2027-02-03","fen":"RNBQTt.KP.P..T.P.......n..NPp.P......P.p.Pb..p.npppqp.prrtk..b..|b|0000|2,6|0000|0","type":"mate2","theme":"swap into mate","sol":["s0,5,6,3","m1,5,0,6","m0,5,0,6"],"line":["Tf1⇄Qd7+","Tf2-g1","Qf1xg1#"]},
-{"id":72,"date":"2027-02-04","fen":".R...T.K.PP.PP.T..B.........p.p....Q...BpP.p..pt...ppr.kn.......|w|0000|-|0000|1","type":"mate2","theme":"mate in 2","sol":["m4,3,6,5","s5,7,6,7","m6,5,5,6"],"line":["Qd5xf7+","Th6⇄Kh7","Qf7xg6#"]}
+{"id":72,"date":"2027-02-04","fen":".R...T.K.PP.PP.T..B.........p.p....Q...BpP.p..pt...ppr.kn.......|w|0000|-|0000|1","type":"mate2","theme":"mate in 2","sol":["m4,3,6,5","s5,7,6,7","m6,5,5,6"],"line":["Qd5xf7+","Th6⇄Kh7","Qf7xg6#"]},
+{"id":73,"date":"2027-02-05","fen":"R.BTTB.RPPPPP.PPQ....P.K.......t.N..ppp......n.pp.qp....trb.kb.r|b|0000|-|0000|0","type":"shot","theme":"winning swap","sol":["s3,7,6,2"],"line":["Th4⇄Qc7+"]},
+{"id":74,"date":"2027-02-06","fen":".Nk.......TP.PT..........K.N..P.Pp....rp.t..BP.bp..........Q....|w|0000|-|0000|3","type":"mate1","theme":"swap mate","sol":["s1,2,7,3"],"line":["Tc2⇄Qd8#"]}
 ]
