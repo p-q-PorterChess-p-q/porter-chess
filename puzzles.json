@@ -92,5 +92,7 @@
 {"id":91,"date":"2027-02-23","fen":"..TKTB.B....PPP...q..R...P.n....tP.ppbp..k...ppbprp.nr.P........|b|0000|-|0000|2","type":"mate2","theme":"mate in 2","sol":["m4,5,1,2","s0,2,0,3","m3,3,2,1"],"line":["Bf5-c2+","Tc1⇄Kd1","Nd4-b3#"]},
 {"id":92,"date":"2027-02-24","fen":"RBTQKBT.P..P.N.PN....q...Pp....b....Pb..t.nPp.p.ppp..pn...r.k.r.|b|0000|-|0000|0","type":"mate2","theme":"mate in 2","sol":["m3,7,1,5","s0,2,0,4","m2,5,2,0"],"line":["Bh4xf2+","Tc1⇄Ke1","Qf3xa3#"]},
 {"id":93,"date":"2027-02-25","fen":"RTBQKBTRPPPP..P..............P..pp.pPp.n..nNrNktrbp.p.pp.....b.t|w|1100|-|0000|1","type":"mate2","theme":"mate in 2","sol":["m0,3,4,7","s7,7,5,6","m5,3,6,5"],"line":["Qd1xh5+","Th8⇄Kg6","Nd6-f7#"]},
-{"id":94,"date":"2027-02-26","fen":"RN..KB.B....t...T....P...pP..p.PPR.Q.n.nbp.t...pprk...p....TR...|w|0100|-|0000|7","type":"mate2","theme":"swap into mate","sol":["s7,3,4,3","m6,2,5,2","s4,3,0,5"],"line":["Td8⇄Qd5+","Kc7-c6","Td5⇄Bf1#"]}
+{"id":94,"date":"2027-02-26","fen":"RN..KB.B....t...T....P...pP..p.PPR.Q.n.nbp.t...pprk...p....TR...|w|0100|-|0000|7","type":"mate2","theme":"swap into mate","sol":["s7,3,4,3","m6,2,5,2","s4,3,0,5"],"line":["Td8⇄Qd5+","Kc7-c6","Td5⇄Bf1#"]},
+{"id":95,"date":"2027-02-27","fen":"RNBQ.BNRPPP..PPPT...P..b...P....K.np........q..tpppkpppprn...b.r|b|0000|-|0110|10","type":"mate2","theme":"mate in 2","sol":["m5,4,5,1","s2,0,4,0","m5,1,4,0"],"line":["Qe6-b6+","Ta3⇄Ka5","Qb6xa5#"]},
+{"id":96,"date":"2027-02-28","fen":"B...tKRTP.P.B...T..............P..p.nP.......bpPpptPp..p.rb....k|w|0000|-|0000|1","type":"mate2","theme":"mate in 2","sol":["m6,3,7,3Q","m6,2,7,4","m7,3,7,4"],"line":["d7-d8=Q+","Tc7-e8","Qd8xe8#"]}
 ]
